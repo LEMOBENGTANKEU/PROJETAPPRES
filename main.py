@@ -12,11 +12,11 @@ from components.sidebar import build_sidebar
 from components.topbar import build_topbar
 from views.courses_view import build_courses_view
 from views.placeholder_view import build_placeholder_view
+from views.calls_view import build_calls_view
 from views.settings_view import build_settings_view
 
 PLACEHOLDERS = {
     "chat": ("Discussion P2P", ft.Icons.CHAT_BUBBLE_OUTLINE, "La messagerie locale arrive bientot."),
-    "calls": ("Appels P2P locaux", ft.Icons.PHONE_IN_TALK_OUTLINED, "La telephonie sur le LAN arrive bientot."),
 }
 
 
@@ -45,6 +45,8 @@ def main(page: ft.Page):
     def build_content():
         if state["view"] == "courses":
             return build_courses_view(page)
+        if state["view"] == "calls":
+            return build_calls_view(page)
         if state["view"] == "settings":
             return build_settings_view(page)
         title, icon, subtitle = PLACEHOLDERS[state["view"]]
