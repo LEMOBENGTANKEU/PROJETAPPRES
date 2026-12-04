@@ -1,0 +1,5 @@
+# Flet et son runtime natif pour lancer l'application de bureau.
+flet[desktop]>=1.0.0
+
+# Presse-papiers, utilisé par l'action de copie du catalogue.
+pyperclip>=1.8.2
