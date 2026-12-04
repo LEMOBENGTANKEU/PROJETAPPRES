@@ -1,15 +1,15 @@
 # CampusShare
 
-**Plateforme réseau P2P décentralisée pour campus universitaires.**
+**Application Flet et backend Django pour le partage de ressources sur un réseau de campus.**
 
-Partage de cours, chat et visioconférence (Meet) sur le Wi-Fi local, sans connexion Internet — **0 Mo de data consommé**.
+Le dépôt comprend un client desktop, un backend REST/WebSocket et un moteur de transfert P2P. Certains écrans, notamment les appels média, restent des maquettes.
 
 | | |
 | --- | --- |
 | **Réseau** | LAN / Wi-Fi · Mesh · Wi-Fi Direct |
 | **Client** | Python · Flet |
-| **Serveur** | Django · Django REST · Channels |
-| **Média** | WebRTC · TCP direct · SHA-256 |
+| **Serveur** | Python · Django REST · Channels |
+| **Média** | Signalisation disponible · WebRTC média à venir |
 | **Licence** | MIT |
 
 ---
@@ -20,8 +20,7 @@ Partage de cours, chat et visioconférence (Meet) sur le Wi-Fi local, sans conne
 - [Fonctionnalités](#fonctionnalités)
 - [Architecture](#architecture)
 - [Structure du dépôt](#structure-du-dépôt)
-- [Protocole P2P et sécurité](#protocole-p2p-et-sécurité)
-- [API REST et WebSockets](#api-rest-et-websockets)
+- [Backend, protocole P2P et signalisation](#backend-protocole-p2p-et-signalisation)
 - [Installation](#installation)
 - [Feuille de route](#feuille-de-route)
 - [Licence et crédits](#licence-et-crédits)
@@ -30,25 +29,21 @@ Partage de cours, chat et visioconférence (Meet) sur le Wi-Fi local, sans conne
 
 ## À propos
 
-En environnement universitaire, l'accès à Internet est souvent limité, coûteux ou coupé par des délestages.
-
-CampusShare s'appuie sur le Wi-Fi local de l'établissement (mesh / Wi-Fi Direct). Étudiants et enseignants peuvent :
-
-- échanger des fichiers de cours (CM, TD, TP, corrections) jusqu'à **52 Mo/s** ;
-- discuter en direct par unité d'enseignement (UE) ;
-- lancer des visioconférences locales (Local P2P Meet) avec partage d'écran, latence **inférieure à 2 ms**.
+L'objectif de CampusShare est de faciliter l'échange de ressources entre étudiants et enseignants, même lorsque l'accès à Internet est limité. L'application présente une interface de bureau Flet qui sert de base à cette évolution.
 
 ---
 
 ## Fonctionnalités
 
-| | Fonction | Détail |
+| Statut | Fonction | Ce qui est disponible |
 | --- | --- | --- |
-| | **Zéro data Internet** | Fonctionne entièrement sur le LAN / Wi-Fi de l'amphi. |
-| | **Cache anti-coupure** | Fichiers découpés en blocs vérifiés par SHA-256. Après une coupure de courant ou de Wi-Fi, le téléchargement reprend au dernier bloc reçu. |
-| | **Découverte des pairs** | Détection automatique des machines de l'amphithéâtre (UDP broadcast / Zeroconf). |
-| | **Appels et partage d'écran** | Visioconférences animées par les enseignants ou les délégués, via WebRTC natif. |
-| | **Badge et rôles** | Connexion par matricule universitaire. Rôles `Faculty Host` et `Student Peer`. |
+| **Implémenté** | Catalogue UI | Recherche, filtres par catégorie/niveau et tri sur un jeu de ressources local de démonstration. |
+| **Implémenté** | Apparence et navigation | Navigation entre Cours, Appels locaux et Paramètres; bascule du thème clair/sombre et fenêtre À propos. |
+| **Implémenté** | Catalogue, comptes et réseau | API Django avec authentification, catalogue, registre des pairs et signalisation; le client Flet peut se connecter au backend. |
+| **Implémenté** | Transfert et partage P2P | Transfert TCP par blocs vérifiés, reprise locale, découverte LAN et partage sur consentement. |
+| **Démonstration** | Identité, stockage et topologie | Les informations de profil, valeurs de cache, débits et pairs de la page Paramètres sont des exemples statiques. |
+| **Démonstration** | Appels locaux | La salle, les participants et les commandes média sont une maquette; la signalisation REST est disponible, mais aucun flux WebRTC n'est établi. |
+| **À venir** | Média WebRTC | L'audio, la vidéo et le partage d'écran réels nécessitent encore un client média compatible. |
 
 ---
 
@@ -57,78 +52,70 @@ CampusShare s'appuie sur le Wi-Fi local de l'établissement (mesh / Wi-Fi Direct
 ```text
 +-------------------------------------------------------------------------------+
 |                       FRONTEND CLIENT (Python Flet)                           |
-|  - UI réactive (Chat, Cours & TP, Local P2P Calls, Settings)                  |
-|  - Moteur local et cache (stockage chiffré par bloc SHA-256)                  |
-|  - Client WebRTC (appels P2P) et sockets TCP directs (seeder / leecher)       |
+|  - Interface actuelle : Cours, Appels locaux (maquette), Paramètres/Réseau    |
+|  - Services backend et moteur de transfert P2P par blocs                       |
 +---------------------------------------|---------------------------------------+
                                         | HTTP REST / WebSockets (LAN Wi-Fi)
                                         v
 +-------------------------------------------------------------------------------+
-|                       BACKEND CENTRAL (Python Django)                         |
+|                    BACKEND (Python Django)                                    |
 |  - Django REST Framework : index des cours et annuaire des nœuds              |
 |  - Django Channels (WebSockets) : signalement SDP/ICE WebRTC et présences     |
 |  - Base de données : PostgreSQL / SQLite (métadonnées uniquement)             |
 +-------------------------------------------------------------------------------+
 ```
 
-Le backend indexe et signale. Les fichiers et les flux média passent **directement d'un appareil à l'autre**.
+Le backend fournit les API et la signalisation; les octets de fichiers sont transférés directement entre pairs.
 
 ---
 
-## Structure du d?p?t
+## Structure du dépôt
 
-Le backend Django fournit l'indexation, l'authentification, le registre r?seau et la signalisation. Le client Flet, les services et les moteurs P2P/d?couverte sont ? la racine du d?p?t (l'arborescence `frontend/` d?crite historiquement n'est pas celle de l'impl?mentation actuelle).
+Le backend Django et le client Flet sont dans le même dépôt. Le client, les services et les moteurs P2P se trouvent à la racine; il n'y a pas de dossier `frontend/`.
 
 ```text
-campus-share/
-??? backend/                     # Django + DRF + Channels (API, registre, chat, signalisation)
-?   ??? manage.py
-?   ??? config/                  # settings, urls, asgi/wsgi, routing WebSocket
-?   ??? apps/
-?   ?   ??? authentication/      # Comptes, r?les, JWT, auth WebSocket
-?   ?   ??? repository/          # Catalogue, manifestes SHA-256, seeders
-?   ?   ??? network_registry/    # N?uds LAN, heartbeat, pr?sence
-?   ?   ??? chat/                # Messages par UE (REST + WebSocket)
-?   ?   ??? signaling/           # Signalisation salles/appels (REST + WebSocket)
-?   ??? requirements.txt
-??? core/
-?   ??? p2p/                     # Manifeste, stockage reprenable, protocole TCP, scheduler
-?   ??? discovery/               # D?couverte UDP des pairs (beacons LAN)
-??? services/                    # Client backend, t?l?chargement, partage, ?tat local
-??? views/                       # Vues Flet (cours, chat, appels/signalisation, param?tres)
-??? components/                  # Composants UI Flet
-??? tests/                       # Tests moteur/services/UI c?t? racine
-??? main.py                      # Point d'entr?e client Flet
-??? README.md
+backend/
+  manage.py, config/             # Serveur Django, API REST et Channels
+  apps/                          # Authentification, catalogue, réseau, chat, signalisation
+  requirements.txt
+core/
+  p2p/                           # Manifeste, stockage reprenable, TCP, scheduler
+  discovery/                     # Découverte UDP des pairs
+services/                        # Client backend, téléchargement, partage
+tests/                           # Tests backend, moteur, services et vues
+main.py                         # Point d'entrée et navigation Flet
+theme.py                        # Palette, styles et configuration du thème
+data.py                         # Ressources de démonstration du catalogue
+compat.py                       # Helpers Flet, notifications et presse-papiers
+components/
+  campusshare_ui.py             # Cartes, tuiles, badges et éléments partagés
+  sidebar.py, topbar.py, resource_card.py
+  course_header.py, filter_bar.py
+views/
+  courses_view.py               # Catalogue, recherche et téléchargement
+  calls_view.py                 # Maquette d'appel et signalisation
+  settings_view.py              # Connexion, découverte et réglages
+  chat_view.py, placeholder_view.py
+requirements.txt                # Dépendances du client Flet
 ```
 
 ---
 
-## Protocole P2P et sécurité
+## Backend, protocole P2P et signalisation
 
-### 1. Transfert de fichiers
+Le backend fournit l'index des ressources, les comptes et l'annuaire des pairs. Les fichiers sont découpés en blocs vérifiés par SHA-256 puis transférés directement entre clients en TCP; le cache local permet de reprendre après une coupure.
 
-1. **Publication.** Le fichier est découpé en blocs de 1 Mo. Le SHA-256 du fichier et de chaque bloc est enregistré dans l'index Django.
-2. **Découverte des seeders.** Au clic sur Télécharger, Flet demande à Django les IP des étudiants qui possèdent déjà le fichier.
-3. **Transfert TCP direct.** Le client ouvre des sockets TCP vers ces seeders. Les octets ne transitent pas par le serveur.
+La signalisation de salle échange les messages SDP/ICE via REST ou WebSocket. Le transport des flux audio/vidéo et du partage d'écran par WebRTC reste à intégrer dans le client desktop.
 
-### 2. Visioconférence (Local P2P Meet)
+### API REST et WebSockets
 
-1. L'émetteur crée une offre SDP (Session Description Protocol).
-2. L'offre passe par le canal WebSocket Django Channels : `/ws/signaling/<room_id>/`.
-3. Les candidats ICE sont échangés. Le flux WebRTC s'établit ensuite **en direct** entre les deux appareils.
+### REST (principaux endpoints)
 
----
-
-## API REST et WebSockets
-
-### REST (impl?ment? / principaux endpoints)
-
-| M?thode | Endpoint | Description |
+| Méthode | Endpoint | Description |
 | --- | --- | --- |
 | `POST` | `/api/v1/auth/register/`, `/login/`, `/refresh/`, `GET /me/` | Authentification JWT |
-| `GET/POST` | `/api/v1/repository/resources/` et routes associ?es | Catalogue, manifestes, seeders, annonce de blocs |
-| `GET/POST` | `/api/v1/network/nodes/`, `/peers/`, heartbeat/delete | Registre des n?uds LAN |
+| `GET/POST` | `/api/v1/repository/resources/` et routes associées | Catalogue, manifestes, seeders, annonce de blocs |
+| `GET/POST` | `/api/v1/network/nodes/`, `/peers/`, heartbeat/delete | Registre des nœuds LAN |
 | `GET/POST` | `/api/v1/chat/<ue_code>/messages/` | Historique et envoi des messages de discussion par UE |
 | `GET/POST` | `/api/v1/signaling/<room_id>/messages/` | Messages de signalisation par salle (polling/REST) |
 
@@ -136,10 +123,10 @@ campus-share/
 
 | Route | Description |
 | --- | --- |
-| `ws://<server_ip>:8000/ws/chat/<ue_code>/` | Discussion temps r?el par UE (auth JWT via `?token=`) |
+| `ws://<server_ip>:8000/ws/chat/<ue_code>/` | Discussion temps réel par UE (auth JWT via `?token=`) |
 | `ws://<server_ip>:8000/ws/signaling/<room_id>/` | Relais/persistance des messages de signalisation (SDP/ICE, auth JWT via `?token=`) |
 
-> Le client Flet actuel int?gre le chat et la signalisation principalement via REST/polling; le transport m?dia WebRTC (audio/vid?o/partage d'?cran) n'est pas finalis? c?t? client desktop.
+> Le client Flet utilise actuellement REST/polling pour la signalisation; WebRTC média n'est pas encore intégré au client desktop.
 
 ---
 
@@ -149,22 +136,24 @@ campus-share/
 
 - Python 3.10 ou plus récent
 - Git
-- Toutes les machines sur le **même Wi-Fi local** (Internet non requis)
+- Internet requis une fois pour installer les paquets; l'interface peut ensuite s'ouvrir sans serveur LAN.
 
-### 1. Backend Django
+### Installer les dépendances
 
-```bash
-cd backend
+Depuis la racine du dépôt, crée l'environnement et installe séparément les dépendances du client et du backend :
 
+```powershell
 python -m venv .venv
-# Windows PowerShell : .\.venv\Scripts\Activate.ps1
-# Linux / macOS      : source .venv/bin/activate
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+```
 
-python -m pip install -r requirements.txt
+### Lancer le backend
 
-python manage.py migrate
-python manage.py test
-python manage.py runserver 0.0.0.0:8000
+```powershell
+.\.venv\Scripts\python.exe backend\manage.py migrate
+.\.venv\Scripts\python.exe backend\manage.py test
+.\.venv\Scripts\python.exe backend\manage.py runserver 0.0.0.0:8000
 ```
 
 Le backend démarre avec SQLite et le modèle utilisateur CampusShare (étudiant,
@@ -227,9 +216,10 @@ d'expiration du heartbeat est de 90 secondes par défaut et peut être réglé a
 L'interface Flet se lance depuis la racine du dépôt :
 
 ```bash
-python -m pip install -r requirements.txt
-python main.py
+.\.venv\Scripts\python.exe main.py
 ```
+
+La fenêtre Flet s'ouvre sur le catalogue. Utilise la barre latérale pour afficher **Appels locaux** ou **Paramètres**.
 
 Dans **Paramètres**, saisir l'adresse LAN du backend, puis se connecter avec
 son compte. Le catalogue réel se charge depuis l'écran **Cours & TP**. Le
@@ -274,17 +264,16 @@ Le pair serveur doit être explicitement lié à son adresse LAN, par exemple
 
 ---
 
-## Feuille de route (?tat)
+## Feuille de route (état)
 
-- [x] Architecture, base Django/Flet, auth JWT, catalogue et registre r?seau
-- [x] Moteur P2P TCP par blocs, manifeste SHA-256, cache/reprise, scheduler multi-pairs
-- [x] Int?gration client (catalogue/t?l?chargement/partage opt-in), persistance consentement, auto-reshare
-- [x] D?couverte UDP (module + int?gration de base dans le service de partage/UI param?tres)
-- [x] Scaffolding chat et signalisation (REST + WebSocket backend, vues Flet bas?es sur API/polling, publication catalogue)
-- [ ] Client m?dia WebRTC complet (audio/vid?o/partage d'?cran) et UX appels de bout en bout
-- [ ] Validation finale multi-appareils sur LAN r?el, tests de charge en amphi, packaging/livraison binaire
+- [x] Backend Django, authentification JWT, catalogue et registre réseau.
+- [x] Transfert TCP P2P par blocs, manifeste SHA-256, cache reprenable et scheduler multi-pairs.
+- [x] Intégration du client (catalogue, téléchargement, partage avec consentement) et découverte UDP.
+- [x] Écrans Flet de catalogue, paramètres et aperçu des appels; signalisation via REST/polling.
+- [ ] Client média WebRTC complet (audio, vidéo et partage d'écran).
+- [ ] Validation multi-appareils sur LAN réel, tests de charge et packaging.
 
-> Remarque : les ?l?ments non coch?s n?cessitent des tests manuels sur mat?riel/r?seau r?el et/ou des composants m?dia suppl?mentaires.
+Les éléments non cochés nécessitent des tests sur du matériel/réseau réel ou l'intégration de composants média.
 
 ---
 
