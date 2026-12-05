@@ -62,7 +62,7 @@ def build_sidebar(page: ft.Page, active: str, on_navigate, backend_client=None, 
                 ft.Container(height=8),
                 _help_item(),
                 ft.Container(height=8),
-                build_avatar_button(page),
+                build_avatar_button(page, on_navigate),
             ],
         ),
     )

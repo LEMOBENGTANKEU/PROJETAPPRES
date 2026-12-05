@@ -122,7 +122,7 @@ def main(page: ft.Page):
                             expand=True,
                             spacing=0,
                             controls=[
-                                build_topbar(page),
+                                build_topbar(page, on_navigate=navigate),
                                 ft.Container(
                                     expand=True,
                                     padding=pad_all(24),

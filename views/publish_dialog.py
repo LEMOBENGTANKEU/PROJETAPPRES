@@ -182,4 +182,6 @@ async def open_publish_dialog(page: ft.Page, backend_client=None, sharing_servic
         page.update()
 
     dialog.actions[0].on_click = close_cancel
-    page.open(dialog)
+    page.dialog = dialog
+    dialog.open = True
+    page.update()

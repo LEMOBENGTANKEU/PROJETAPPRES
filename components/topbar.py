@@ -23,7 +23,7 @@ def _chip(icon, label, bgcolor, border_color, icon_color, text_color=theme.TEXT,
     )
 
 
-def build_topbar(page: ft.Page) -> ft.Control:
+def build_topbar(page: ft.Page, on_navigate=None) -> ft.Control:
     search = ft.TextField(
         hint_text="Rechercher...",
         prefix_icon=ft.Icons.SEARCH,

@@ -302,7 +302,9 @@ def build_settings_view(
             ],
             actions_alignment=ft.MainAxisAlignment.END,
         )
-        page.open(dlg)
+        page.dialog = dlg
+        dlg.open = True
+        page.update()
 
     peers_text = ft.Text(
         "La découverte UDP démarre lorsque le partage P2P est actif.",

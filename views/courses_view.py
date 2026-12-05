@@ -167,7 +167,7 @@ def build_courses_view(
             ],
             actions_alignment=ft.MainAxisAlignment.END,
         )
-        page.open(dialog)
+        compat._open(page, dialog)
 
     def visible_resources():
         items = state["resources"]

@@ -4,15 +4,15 @@ import theme
 from compat import pad_sym, notify
 
 
-def build_avatar_button(page: ft.Page) -> ft.Control:
+def build_avatar_button(page: ft.Page, on_navigate=None) -> ft.Control:
     def on_profile(e):
         _close_menu(page, e.control)
         notify(page, "Profil : Alexandre D. - Pair verifie (UY1)", kind="info")
 
     def on_settings(e):
         _close_menu(page, e.control)
-        from main import navigate
-        navigate("settings")
+        if callable(on_navigate):
+            on_navigate("settings")
 
     def on_logout(e):
         _close_menu(page, e.control)
