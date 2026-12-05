@@ -60,6 +60,7 @@ class BackendClient:
     async def login(self, username, password):
         self.access_token = None
         self.refresh_token = None
+        self._cached_username = None
         payload = await asyncio.to_thread(
             self._request_sync,
             "POST",
@@ -74,6 +75,7 @@ class BackendClient:
             raise BackendApiError("Le backend n'a pas renvoyé les jetons JWT attendus.")
         self.access_token = access
         self.refresh_token = refresh
+        self._cached_username = username
 
     async def list_resources(self, *, query="", category=None, course_code=None):
         params = {}

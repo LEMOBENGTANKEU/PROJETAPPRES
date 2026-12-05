@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db.models import Count, Q
+from django.http import FileResponse
 from django.utils import timezone
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.generics import (
@@ -117,3 +118,22 @@ class SeederAnnounceView(APIView):
             FileSeederSerializer(seeder).data,
             status=201,
         )
+
+
+class ResourceDownloadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, id):
+        resource = get_object_or_404(AcademicResource, id=id)
+        if not resource.file:
+            return Response(
+                {"error": "Fichier non disponible sur le serveur."},
+                status=404,
+            )
+        file_handle = resource.file.open("rb")
+        response = FileResponse(
+            file_handle,
+            as_attachment=True,
+            filename=resource.file_name,
+        )
+        return response
