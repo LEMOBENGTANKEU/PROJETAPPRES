@@ -5,6 +5,7 @@ Execution :
     flet run main.py        rechargement a chaud (hot reload)
 """
 
+import asyncio
 import logging
 import os
 
@@ -36,11 +37,11 @@ def main(page: ft.Page):
             try:
                 dispose()
             except Exception:
-                logger.exception("Impossible de fermer la vue active.")
+                logger.exception("Erreur fermeture vue active.")
         try:
             await sharing_service.close()
         except (BackendApiError, OSError):
-            logger.exception("Impossible d'arrêter proprement le partage P2P.")
+            logger.exception("Erreur partage P2P.")
 
     page.on_close = on_close
     page.title = theme.APP_NAME
@@ -50,7 +51,6 @@ def main(page: ft.Page):
     page.theme_mode = ft.ThemeMode.LIGHT
     page.theme = theme.app_theme()
 
-    # Fenetre bureau : taille, minima, redimensionnable.
     page.window.width = 1280
     page.window.height = 840
     page.window.min_width = 950
@@ -58,11 +58,33 @@ def main(page: ft.Page):
     page.window.resizable = True
     page.window.maximizable = True
 
-    state = {"view": "courses", "dispose": None}
+    state = {
+        "view": "courses",
+        "dispose": None,
+        "refresh_interval": 30,
+    }
 
     def navigate(key: str):
         state["view"] = key
         render()
+
+    async def _background_refresh():
+        while True:
+            await asyncio.sleep(state["refresh_interval"])
+            try:
+                if sharing_service:
+                    peers = sharing_service.discovered_peers()
+            except Exception:
+                pass
+
+    def start_background_refresh():
+        try:
+            if hasattr(page, "run_task"):
+                page.run_task(_background_refresh)
+            else:
+                asyncio.get_running_loop().create_task(_background_refresh())
+        except Exception:
+            logger.exception("Impossible de demarrer le rafraichissement automatique.")
 
     def build_content():
         previous_dispose = state.get("dispose")
@@ -70,7 +92,7 @@ def main(page: ft.Page):
             try:
                 previous_dispose()
             except Exception:
-                logger.exception("Erreur lors du nettoyage de la vue précédente.")
+                logger.exception("Erreur lors du nettoyage de la vue precedente.")
         state["dispose"] = None
 
         if state["view"] == "courses":
@@ -94,6 +116,7 @@ def main(page: ft.Page):
                 backend_client,
                 on_connected=lambda: navigate("courses"),
                 sharing_service=sharing_service,
+                on_render=render,
             )
         return build_placeholder_view(
             "Section indisponible",
@@ -134,8 +157,13 @@ def main(page: ft.Page):
                 ],
             )
         )
+        try:
+            page.update()
+        except Exception:
+            pass
 
     render()
+    start_background_refresh()
 
 
 if __name__ == "__main__":

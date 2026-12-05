@@ -247,6 +247,7 @@ def build_settings_view(
     backend_client=None,
     on_connected=None,
     sharing_service=None,
+    on_render=None,
 ) -> ft.Control:
     def on_theme_change(e):
         page.theme_mode = ft.ThemeMode.DARK if e.control.value else ft.ThemeMode.LIGHT
@@ -320,6 +321,11 @@ def build_settings_view(
                     )
             if on_connected is not None:
                 on_connected()
+            if callable(on_render):
+                try:
+                    on_render()
+                except Exception:
+                    logger.exception("Erreur lors du re-render apres connexion.")
         finally:
             connect_button.disabled = False
             page.update()
