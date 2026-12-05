@@ -2,7 +2,7 @@
 
 import flet as ft
 import theme
-from compat import border_all, notify, pad_all, pad_sym
+from compat import border_all, notify, pad_all, pad_sym, _open
 from components.course_header import build_course_header
 from components.filter_bar import build_filter_bar
 from components.resource_card import build_resource_card
@@ -167,7 +167,7 @@ def build_courses_view(
             ],
             actions_alignment=ft.MainAxisAlignment.END,
         )
-        compat._open(page, dialog)
+        _open(page, dialog)
 
     def visible_resources():
         items = state["resources"]

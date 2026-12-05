@@ -146,8 +146,8 @@ async def open_publish_dialog(page: ft.Page, backend_client=None, sharing_servic
             except Exception:
                 pass
 
-    pick_button = ft.OutlinedButton("Choisir un fichier", icon=ft.Icons.FOLDER_OPEN, on_click=lambda e: page.run_task(do_pick, e) if hasattr(page, "run_task") else None)
-    publish_button = ft.Button("Publier", icon=ft.Icons.CLOUD_UPLOAD, on_click=lambda e: page.run_task(do_publish, e) if hasattr(page, "run_task") else None)
+    pick_button = ft.OutlinedButton("Choisir un fichier", icon=ft.Icons.FOLDER_OPEN, on_click=lambda _e: page.run_task(do_pick))
+    publish_button = ft.Button("Publier", icon=ft.Icons.CLOUD_UPLOAD, on_click=lambda _e: page.run_task(do_publish))
 
     dialog = ft.AlertDialog(
         modal=True,

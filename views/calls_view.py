@@ -349,14 +349,14 @@ def build_calls_view(page: ft.Page, backend_client=None):
         start_polling()
 
     load_button = ft.OutlinedButton(
-        "Rejoindre / Rafraîchir",
+        "Rejoindre / Rafraichir",
         icon=ft.Icons.REFRESH,
-        on_click=lambda e: page.run_task(on_load) if hasattr(page, "run_task") else None,
+        on_click=lambda _e: page.run_task(on_load),
     )
     send_button = ft.Button(
         "Envoyer le signal",
         icon=ft.Icons.SEND,
-        on_click=lambda e: page.run_task(send_signal, e) if hasattr(page, "run_task") else None,
+        on_click=lambda _e: page.run_task(send_signal),
     )
     signaling_panel = build_card(
         ft.Column(

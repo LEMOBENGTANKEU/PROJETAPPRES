@@ -7,26 +7,10 @@ from compat import pad_sym, notify
 def build_avatar_button(page: ft.Page, backend_client=None, sharing_service=None, on_navigate=None) -> ft.Control:
     username = "?"
     user_label = "Non connecte"
-    if backend_client and backend_client.is_authenticated:
-        try:
-            import asyncio
-            loop = asyncio.get_running_loop()
-            profile = None
-
-            async def _fetch():
-                nonlocal profile
-                profile = await backend_client.list_nodes()
-                return profile
-
-            future = asyncio.run_coroutine_threadsafe(_fetch(), loop)
-            profile = future.result(timeout=5)
-            if profile:
-                username = profile[0].get("node_name", "?")
-                user_label = f"{username} · Connecte"
-            else:
-                user_label = "Connecte"
-        except Exception:
-            user_label = "Connecte"
+    is_authenticated = backend_client is not None and backend_client.is_authenticated
+    if is_authenticated:
+        username = "utilisateur"
+        user_label = "Connecte"
 
     initials = "".join(c.upper() for c in username[:2]) if username != "?" else "??"
 

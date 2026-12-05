@@ -1,14 +1,13 @@
 """En-tete de l'ecran cours : titre, badge de statistiques, bouton de partage."""
 import flet as ft
 import theme
-from compat import pad_sym, pad_all, border_all
+from compat import pad_sym, pad_all, border_all, notify
 from views.publish_dialog import open_publish_dialog
 
 
 def build_course_header(page: ft.Page, backend_client=None, sharing_service=None) -> ft.Control:
     def on_share(e):
         if backend_client is None or not backend_client.is_authenticated:
-            from compat import notify
             notify(page, "Connectez-vous au serveur avant de partager.", "warning")
             return
         if hasattr(page, "run_task"):
@@ -19,27 +18,10 @@ def build_course_header(page: ft.Page, backend_client=None, sharing_service=None
                 open_publish_dialog(page, backend_client, sharing_service)
             )
 
-    def get_stats_text():
-        if not backend_client or not backend_client.is_authenticated:
-            return "Mode demonstration - connectez-vous pour charger le catalogue"
-        try:
-            import asyncio
-            loop = asyncio.get_running_loop()
-            resources = []
+    stats_text = "Mode demonstration - connectez-vous pour charger le catalogue"
+    if backend_client and backend_client.is_authenticated:
+        stats_text = "Connecte - catalogue pret"
 
-            async def _fetch():
-                nonlocal resources
-                resources = await backend_client.list_resources()
-                return resources
-
-            future = asyncio.run_coroutine_threadsafe(_fetch(), loop)
-            resources = future.result(timeout=10)
-            count = len(resources) if resources else 0
-            return f"{count} ressource(s) du catalogue campus"
-        except Exception:
-            return "Connexion etablie - chargement en cours..."
-
-    stats_text = get_stats_text()
     docs_badge = ft.Container(
         bgcolor="#EFF6FF",
         border=border_all(1, "#BFDBFE"),

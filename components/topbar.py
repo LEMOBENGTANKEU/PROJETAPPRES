@@ -40,23 +40,6 @@ def build_topbar(page: ft.Page, backend_client=None) -> ft.Control:
     speed = "48,2 Mo/s"
     ram_label = "Mode basse RAM"
 
-    if backend_client and backend_client.is_authenticated:
-        try:
-            import asyncio
-            loop = asyncio.get_running_loop()
-
-            async def _fetch():
-                nodes = await backend_client.list_nodes()
-                return nodes
-
-            future = asyncio.run_coroutine_threadsafe(_fetch(), loop)
-            nodes = future.result(timeout=5)
-            if nodes:
-                node = nodes[0]
-                tethering_ip = node.get("lan_ip", tethering_ip)
-        except Exception:
-            pass
-
     wifi = _chip(ft.Icons.WIFI, wifi_label,
                  theme.SUCCESS_SOFT, "#86EFAC", theme.SUCCESS)
     tethering = _chip(ft.Icons.WIFI_TETHERING, tethering_ip, "#F8FAFC", theme.BORDER, theme.SUCCESS)

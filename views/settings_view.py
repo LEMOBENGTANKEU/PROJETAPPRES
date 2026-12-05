@@ -16,72 +16,52 @@ from components.campusshare_ui import (
 logger = logging.getLogger(__name__)
 
 
-def _identity_card(backend_client=None, sharing_service=None) -> ft.Control:
-    node_name = "?"
-    public_key = "?"
-    lan_ip = "?"
-    tcp_port = "?"
-    platform = "DESKTOP"
-    is_online = False
+def _identity_card(
+    backend_client=None,
+    sharing_service=None,
+    node_name_ref=None,
+    status_ref=None,
+) -> ft.Control:
+    if node_name_ref is None:
+        node_name_ref = {"value": "?"}
+    if status_ref is None:
+        status_ref = {"value": "?"}
 
-    if backend_client and backend_client.is_authenticated:
-        try:
-            import asyncio
-            loop = asyncio.get_running_loop()
+    def update_from_nodes(nodes):
+        if nodes:
+            node = nodes[0]
+            node_name_ref["value"] = node.get("node_name", "?")
+            status_ref["value"] = "Connecte"
 
-            async def _fetch():
-                nodes = await backend_client.list_nodes()
-                return nodes
-
-            future = asyncio.run_coroutine_threadsafe(_fetch(), loop)
-            nodes = future.result(timeout=5)
-            if nodes:
-                node = nodes[0]
-                node_name = node.get("node_name", "?")
-                lan_ip = node.get("lan_ip", "?")
-                tcp_port = node.get("tcp_port", "?")
-                platform = node.get("platform", "DESKTOP")
-                is_online = node.get("is_online", False)
-        except Exception:
-            pass
-
-    if sharing_service:
-        try:
-            peers = sharing_service.discovered_peers()
-            if peers:
-                first = list(peers.values())[0]
-                node_name = first.get("node_name", node_name)
-        except Exception:
-            pass
-
-    initials = "".join(c.upper() for c in node_name[:2]) if node_name != "?" else "??"
-    status_text = "Nœud actif · Seeder et relais LAN" if is_online else "Nœud enregistre · en attente de heartbeat"
+    node_name_ref["value"] = "?"
+    status_ref["value"] = "Non connecte"
+    node_name = node_name_ref["value"]
+    status = status_ref["value"]
 
     return build_card(
         ft.Column(
             spacing=16,
             controls=[
-                build_section_title(ft.Icons.BADGE_OUTLINED, "Identité du nœud pair"),
+                build_section_title(ft.Icons.BADGE_OUTLINED, "Identite du noeud pair"),
                 ft.Row(
                     spacing=12,
                     controls=[
-                        build_info_tile("Nom du nœud", node_name),
-                        build_info_tile("Statut", "En ligne" if is_online else "Hors ligne"),
+                        build_info_tile("Nom du noeud", node_name),
+                        build_info_tile("Statut", status),
                     ],
                 ),
                 ft.Row(
                     spacing=12,
                     controls=[
-                        build_info_tile("LAN IP et port", f"{lan_ip} : {tcp_port}/tcp", monospace=True),
-                        build_info_tile("Plateforme", platform),
+                        build_info_tile("LAN IP", "Chargement...", monospace=True),
+                        build_info_tile("Port TCP", "Chargement...", monospace=True),
                     ],
                 ),
-                ft.Divider(height=1, color=theme.BORDER),
                 ft.Row(
-                    spacing=8,
+                    spacing=12,
                     controls=[
-                        build_status_dot(),
-                        ft.Text(status_text, size=11, color=theme.TEXT_MUTED),
+                        build_info_tile("Plateforme", "DESKTOP"),
+                        build_info_tile("Cle publique", "...", monospace=True),
                     ],
                 ),
             ],
@@ -98,7 +78,7 @@ def _storage_card() -> ft.Control:
                 ft.Row(
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                     controls=[
-                        ft.Text("Cache local : 14,8 Go utilisés sur 64 Go", size=12, color=theme.TEXT),
+                        ft.Text("Cache local : 14,8 Go utilises sur 64 Go", size=12, color=theme.TEXT),
                         ft.Text("23 %", size=12, color=theme.PRIMARY, weight=ft.FontWeight.W_600),
                     ],
                 ),
@@ -110,7 +90,7 @@ def _storage_card() -> ft.Control:
                     border_radius=theme.CHIP_RADIUS,
                 ),
                 ft.Text(
-                    "Les fichiers en cache restent disponibles pour les pairs du réseau local.",
+                    "Les fichiers en cache restent disponibles pour les pairs du reseau local.",
                     size=11,
                     color=theme.TEXT_MUTED,
                 ),
@@ -124,7 +104,7 @@ def _storage_card() -> ft.Control:
                         controls=[
                             ft.Icon(ft.Icons.BOLT, size=17, color=theme.SUCCESS),
                             ft.Text(
-                                "Reprise après coupure : les blocs reçus sont vérifiés et conservés.",
+                                "Reprise apres coupure : les blocs recus sont verifies et conserves.",
                                 size=11,
                                 color="#065F46",
                                 expand=True,
@@ -137,7 +117,7 @@ def _storage_card() -> ft.Control:
                     spacing=8,
                     controls=[
                         build_pill("Vider le cache partiel", ft.Icons.DELETE_SWEEP_OUTLINED),
-                        build_pill("Ré-indexer les fichiers locaux", ft.Icons.SYNC, color=theme.PRIMARY),
+                        build_pill("Re-indexer les fichiers locaux", ft.Icons.SYNC, color=theme.PRIMARY),
                     ],
                 ),
             ],
@@ -145,38 +125,15 @@ def _storage_card() -> ft.Control:
     )
 
 
-def _network_card(backend_client=None, sharing_service=None) -> ft.Control:
-    peers = []
-    if sharing_service:
-        try:
-            peers = sharing_service.discovered_peers()
-        except Exception:
-            pass
+def _network_card(
+    backend_client=None,
+    sharing_service=None,
+    peers_ref=None,
+) -> ft.Control:
+    if peers_ref is None:
+        peers_ref = {"items": []}
 
-    if backend_client and backend_client.is_authenticated:
-        try:
-            import asyncio
-            loop = asyncio.get_running_loop()
-
-            async def _fetch():
-                return await backend_client.list_nodes()
-
-            future = asyncio.run_coroutine_threadsafe(_fetch(), loop)
-            nodes = future.result(timeout=5)
-            if nodes:
-                existing = {(p.get("node_name"), p.get("lan_ip")) for p in peers}
-                for node in nodes:
-                    key = (node.get("node_name"), node.get("lan_ip"))
-                    if key not in existing:
-                        peers.append({
-                            "node_name": node.get("node_name", "?"),
-                            "ip": node.get("lan_ip", "?"),
-                            "service_port": node.get("tcp_port", "?"),
-                            "last_seen": node.get("last_seen", ""),
-                        })
-        except Exception:
-            pass
-
+    peers = peers_ref.get("items", [])
     peer_rows = []
     for peer in peers:
         host = peer.get("node_name", "?")
@@ -216,7 +173,7 @@ def _network_card(backend_client=None, sharing_service=None) -> ft.Control:
             )
         )
 
-    headings = ("Nœud", "IP locale", "Dossier partagé", "Débit")
+    headings = ("Noeud", "IP locale", "Dossier partage", "Debit")
     return ft.Container(
         border=border_all(1, theme.BORDER),
         border_radius=14,
@@ -252,7 +209,7 @@ def build_settings_view(
     def on_theme_change(e):
         page.theme_mode = ft.ThemeMode.DARK if e.control.value else ft.ThemeMode.LIGHT
         page.update()
-        notify(page, "Thème : " + ("Sombre" if e.control.value else "Clair"), kind="info")
+        notify(page, "Theme : " + ("Sombre" if e.control.value else "Clair"), kind="info")
 
     theme_switch = ft.Switch(
         label="Theme sombre",
@@ -283,9 +240,13 @@ def build_settings_view(
         color=theme.TEXT_MUTED,
     )
 
+    node_name_ref = {"value": "?"}
+    status_ref = {"value": "Non connecte"}
+    peers_ref = {"items": []}
+
     async def on_connect(_e):
         if backend_client is None:
-            notify(page, "Le client du serveur n'est pas configuré.", kind="error")
+            notify(page, "Le client du serveur n'est pas configure.", kind="error")
             return
         connect_button.disabled = True
         connection_status.value = "Connexion au serveur..."
@@ -299,17 +260,19 @@ def build_settings_view(
             connection_status.color = theme.ERROR
             notify(page, str(exc), kind="error")
         else:
-            connection_status.value = f"Connecté à {backend_client.base_url}"
+            connection_status.value = f"Connecte a {backend_client.base_url}"
             connection_status.color = theme.SUCCESS
             password.value = ""
-            notify(page, "Connexion réussie au serveur CampusShare.", kind="success")
+            notify(page, "Connexion reussie au serveur CampusShare.", kind="success")
+            node_name_ref["value"] = username.value or "utilisateur"
+            status_ref["value"] = "Connecte"
             if sharing_service is not None:
                 try:
                     restored = await sharing_service.restore_consented_shares()
                     if restored:
                         notify(
                             page,
-                            f"{restored} ressource(s) partagée(s) automatiquement.",
+                            f"{restored} ressource(s) partagee(s) automatiquement.",
                             kind="success",
                         )
                 except (BackendApiError, OSError, ValueError, TypeError, KeyError) as exc:
@@ -350,7 +313,7 @@ def build_settings_view(
                 controls=[
                     ft.Text(f"{theme.APP_NAME} v{theme.APP_VERSION}", weight=ft.FontWeight.BOLD),
                     ft.Text("Partage de ressources academiques en pair a pair sur le reseau local (LAN)."),
-                    ft.Text("Conçu pour l'UY1 - Amphi 250.", size=12, color=theme.TEXT_MUTED),
+                    ft.Text("Concu pour l'UY1 - Amphi 250.", size=12, color=theme.TEXT_MUTED),
                 ],
             ),
             actions=[
@@ -363,7 +326,7 @@ def build_settings_view(
         page.update()
 
     peers_text = ft.Text(
-        "La découverte UDP démarre lorsque le partage P2P est actif.",
+        "La decouverte UDP demarre lorsque le partage P2P est actif.",
         size=12,
         color=theme.TEXT_MUTED,
         selectable=True,
@@ -371,10 +334,11 @@ def build_settings_view(
 
     def refresh_peers(_e=None):
         if sharing_service is None or not hasattr(sharing_service, "discovered_peers"):
-            peers_text.value = "Service de découverte indisponible."
+            peers_text.value = "Service de decouverte indisponible."
             peers_text.color = theme.TEXT_MUTED
         else:
             peers = sharing_service.discovered_peers()
+            peers_ref["items"] = list(peers.values()) if peers else []
             if peers:
                 lines = []
                 for peer in peers:
@@ -385,10 +349,19 @@ def build_settings_view(
                 peers_text.color = theme.SUCCESS
             else:
                 peers_text.value = (
-                    "Aucun pair découvert pour le moment. Lancez un partage ou vérifiez le réseau LAN/UDP."
+                    "Aucun pair decouvert pour le moment. Lancez un partage ou verifiez le reseau LAN/UDP."
                 )
                 peers_text.color = theme.TEXT_MUTED
         page.update()
+
+    def refresh_identity(_e=None):
+        node_name_ref["value"] = username.value or "utilisateur"
+        status_ref["value"] = "Connecte" if backend_client.is_authenticated else "Non connecte"
+        if callable(on_render):
+            try:
+                on_render()
+            except Exception:
+                pass
 
     appearance = build_card(
         ft.Column(
@@ -403,9 +376,9 @@ def build_settings_view(
         ft.Column(
             spacing=12,
             controls=[
-                build_section_title(ft.Icons.INFO_OUTLINE, "À propos"),
+                build_section_title(ft.Icons.INFO_OUTLINE, "A propos"),
                 ft.Text(
-                    f"{theme.APP_NAME} v{theme.APP_VERSION} · partage de ressources académiques en pair à pair sur le réseau local.",
+                    f"{theme.APP_NAME} v{theme.APP_VERSION} · partage de ressources academiques en pair a pair sur le reseau local.",
                     size=12,
                     color=theme.TEXT_MUTED,
                 ),
@@ -435,9 +408,9 @@ def build_settings_view(
             ft.Column(
                 spacing=4,
                 controls=[
-                    ft.Text("Paramètres et réseau", size=24, weight=ft.FontWeight.BOLD, color=theme.TEXT),
+                    ft.Text("Parametres et reseau", size=24, weight=ft.FontWeight.BOLD, color=theme.TEXT),
                     ft.Text(
-                        "Configurez le serveur, la découverte locale, le cache et l’apparence.",
+                        "Configurez le serveur, la decouverte locale, le cache et l'apparence.",
                         size=12,
                         color=theme.TEXT_MUTED,
                     ),
@@ -463,7 +436,7 @@ def build_settings_view(
                             ],
                         ),
                         ft.Text(
-                            "L'adresse doit pointer vers le serveur Django du même réseau local.",
+                            "L'adresse doit pointer vers le serveur Django du meme reseau local.",
                             size=12,
                             color=theme.TEXT_MUTED,
                         ),
@@ -489,7 +462,7 @@ def build_settings_view(
                             controls=[
                                 ft.Icon(ft.Icons.WIFI_TETHERING, color=theme.TEXT_MUTED, size=20),
                                 ft.Text(
-                                    "Découverte des pairs (UDP LAN)",
+                                    "Decouverte des pairs (UDP LAN)",
                                     size=15,
                                     weight=ft.FontWeight.W_700,
                                     color=theme.TEXT,
@@ -497,7 +470,7 @@ def build_settings_view(
                             ],
                         ),
                         ft.Text(
-                            "Affiche les pairs CampusShare détectés par beacon UDP sur le réseau local.",
+                            "Affiche les pairs CampusShare detectes par beacon UDP sur le reseau local.",
                             size=12,
                             color=theme.TEXT_MUTED,
                         ),
@@ -506,9 +479,14 @@ def build_settings_view(
                     ],
                 ),
             ),
-            _identity_card(backend_client=backend_client, sharing_service=sharing_service),
+            _identity_card(
+                backend_client=backend_client,
+                sharing_service=sharing_service,
+                node_name_ref=node_name_ref,
+                status_ref=status_ref,
+            ),
             _storage_card(),
-            _network_card(backend_client=backend_client, sharing_service=sharing_service),
+            _network_card(backend_client=backend_client, sharing_service=sharing_service, peers_ref=peers_ref),
             appearance,
             about,
             ft.Container(height=12),
