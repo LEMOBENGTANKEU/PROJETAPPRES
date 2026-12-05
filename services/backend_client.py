@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin, urlsplit
@@ -17,11 +18,26 @@ class BackendClient:
         self.timeout = timeout
         self.access_token = None
         self.refresh_token = None
+        self._cached_username = None
         self.set_base_url(base_url)
 
     @property
     def is_authenticated(self):
         return bool(self.access_token)
+
+    def get_username(self):
+        if self._cached_username:
+            return self._cached_username
+        if not self.access_token:
+            return None
+        try:
+            payload_b64 = self.access_token.split(".")[1]
+            payload_b64 += "=" * (4 - len(payload_b64) % 4)
+            payload = json.loads(base64.urlsafe_b64decode(payload_b64))
+            self._cached_username = payload.get("username") or payload.get("user_id")
+            return self._cached_username
+        except Exception:
+            return None
 
     def set_base_url(self, base_url):
         parsed = urlsplit(base_url.strip())

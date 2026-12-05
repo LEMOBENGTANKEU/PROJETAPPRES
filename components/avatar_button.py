@@ -9,7 +9,7 @@ def build_avatar_button(page: ft.Page, backend_client=None, sharing_service=None
     user_label = "Non connecte"
     is_authenticated = backend_client is not None and backend_client.is_authenticated
     if is_authenticated:
-        username = "utilisateur"
+        username = backend_client.get_username() or "utilisateur"
         user_label = "Connecte"
 
     initials = "".join(c.upper() for c in username[:2]) if username != "?" else "??"
