@@ -16,14 +16,47 @@ from components.campusshare_ui import (
 logger = logging.getLogger(__name__)
 
 
-_PEERS = (
-    ("Prof_Vance_Host", "192.168.1.10", "/courses/se-l3", "54,8 Mo/s"),
-    ("SarahT_MacBook", "192.168.1.18", "/public_td", "49,1 Mo/s"),
-    ("AlexChen_ThinkPad", "192.168.1.24", "/docker_tp", "47,4 Mo/s"),
-)
+def _identity_card(backend_client=None, sharing_service=None) -> ft.Control:
+    node_name = "?"
+    public_key = "?"
+    lan_ip = "?"
+    tcp_port = "?"
+    platform = "DESKTOP"
+    is_online = False
 
+    if backend_client and backend_client.is_authenticated:
+        try:
+            import asyncio
+            loop = asyncio.get_running_loop()
 
-def _identity_card() -> ft.Control:
+            async def _fetch():
+                nodes = await backend_client.list_nodes()
+                return nodes
+
+            future = asyncio.run_coroutine_threadsafe(_fetch(), loop)
+            nodes = future.result(timeout=5)
+            if nodes:
+                node = nodes[0]
+                node_name = node.get("node_name", "?")
+                lan_ip = node.get("lan_ip", "?")
+                tcp_port = node.get("tcp_port", "?")
+                platform = node.get("platform", "DESKTOP")
+                is_online = node.get("is_online", False)
+        except Exception:
+            pass
+
+    if sharing_service:
+        try:
+            peers = sharing_service.discovered_peers()
+            if peers:
+                first = list(peers.values())[0]
+                node_name = first.get("node_name", node_name)
+        except Exception:
+            pass
+
+    initials = "".join(c.upper() for c in node_name[:2]) if node_name != "?" else "??"
+    status_text = "Nœud actif · Seeder et relais LAN" if is_online else "Nœud enregistre · en attente de heartbeat"
+
     return build_card(
         ft.Column(
             spacing=16,
@@ -32,15 +65,15 @@ def _identity_card() -> ft.Control:
                 ft.Row(
                     spacing=12,
                     controls=[
-                        build_info_tile("Nom étudiant", "Alexandre Dumas"),
-                        build_info_tile("Matricule / badge", "STU-2024-8891 · vérifié"),
+                        build_info_tile("Nom du nœud", node_name),
+                        build_info_tile("Statut", "En ligne" if is_online else "Hors ligne"),
                     ],
                 ),
                 ft.Row(
                     spacing=12,
                     controls=[
-                        build_info_tile("Département", "Informatique · Génie logiciel"),
-                        build_info_tile("IP locale et port", "192.168.1.42 : 8089/tcp", monospace=True),
+                        build_info_tile("LAN IP et port", f"{lan_ip} : {tcp_port}/tcp", monospace=True),
+                        build_info_tile("Plateforme", platform),
                     ],
                 ),
                 ft.Divider(height=1, color=theme.BORDER),
@@ -48,9 +81,7 @@ def _identity_card() -> ft.Control:
                     spacing=8,
                     controls=[
                         build_status_dot(),
-                        ft.Text("Nœud actif · Seeder et relais LAN", size=11, color=theme.TEXT_MUTED),
-                        ft.Container(expand=True),
-                        ft.Text("Modifier l’alias", size=11, color=theme.PRIMARY, weight=ft.FontWeight.W_600),
+                        ft.Text(status_text, size=11, color=theme.TEXT_MUTED),
                     ],
                 ),
             ],
@@ -114,29 +145,75 @@ def _storage_card() -> ft.Control:
     )
 
 
-def _peer_table() -> ft.Control:
-    def peer_row(peer, last=False):
-        host, ip, folder, speed = peer
-        return ft.Container(
-            padding=pad_sym(h=14, v=12),
-            border=None if last else border_bottom(1, theme.BORDER),
-            content=ft.Row(
-                spacing=8,
-                controls=[
-                    ft.Text(host, size=10, color=theme.TEXT, expand=3),
-                    ft.Text(ip, size=10, font_family="monospace", color="#475569", expand=3),
-                    ft.Text(folder, size=10, color="#334155", expand=3),
-                    ft.Text(
-                        speed,
-                        size=10,
-                        font_family="monospace",
-                        color=theme.SUCCESS,
-                        weight=ft.FontWeight.W_600,
-                        expand=2,
-                        text_align=ft.TextAlign.RIGHT,
-                    ),
-                ],
-            ),
+def _network_card(backend_client=None, sharing_service=None) -> ft.Control:
+    peers = []
+    if sharing_service:
+        try:
+            peers = sharing_service.discovered_peers()
+        except Exception:
+            pass
+
+    if backend_client and backend_client.is_authenticated:
+        try:
+            import asyncio
+            loop = asyncio.get_running_loop()
+
+            async def _fetch():
+                return await backend_client.list_nodes()
+
+            future = asyncio.run_coroutine_threadsafe(_fetch(), loop)
+            nodes = future.result(timeout=5)
+            if nodes:
+                existing = {(p.get("node_name"), p.get("lan_ip")) for p in peers}
+                for node in nodes:
+                    key = (node.get("node_name"), node.get("lan_ip"))
+                    if key not in existing:
+                        peers.append({
+                            "node_name": node.get("node_name", "?"),
+                            "ip": node.get("lan_ip", "?"),
+                            "service_port": node.get("tcp_port", "?"),
+                            "last_seen": node.get("last_seen", ""),
+                        })
+        except Exception:
+            pass
+
+    peer_rows = []
+    for peer in peers:
+        host = peer.get("node_name", "?")
+        ip = peer.get("ip", peer.get("lan_ip", "?"))
+        folder = "/" + (host or "shared").lower().replace(" ", "-")
+        port = peer.get("service_port", peer.get("tcp_port", "?"))
+        speed = "Local LAN"
+        peer_rows.append(
+            ft.Container(
+                padding=pad_sym(h=14, v=12),
+                border=border_bottom(1, theme.BORDER),
+                content=ft.Row(
+                    spacing=8,
+                    controls=[
+                        ft.Text(host, size=10, color=theme.TEXT, expand=3),
+                        ft.Text(ip, size=10, font_family="monospace", color="#475569", expand=3),
+                        ft.Text(folder, size=10, color="#334155", expand=3),
+                        ft.Text(
+                            speed,
+                            size=10,
+                            font_family="monospace",
+                            color=theme.SUCCESS,
+                            weight=ft.FontWeight.W_600,
+                            expand=2,
+                            text_align=ft.TextAlign.RIGHT,
+                        ),
+                    ],
+                ),
+            )
+        )
+
+    if not peer_rows:
+        peer_rows.append(
+            ft.Container(
+                padding=pad_sym(h=14, v=12),
+                content=ft.Text("Aucun pair detecte pour le moment.", size=10, color=theme.TEXT_MUTED),
+            )
         )
 
     headings = ("Nœud", "IP locale", "Dossier partagé", "Débit")
@@ -159,36 +236,9 @@ def _peer_table() -> ft.Control:
                         ],
                     ),
                 ),
-                *[peer_row(peer, index == len(_PEERS) - 1) for index, peer in enumerate(_PEERS)],
+                *peer_rows,
             ],
         ),
-    )
-
-
-def _network_card() -> ft.Control:
-    return build_card(
-        ft.Column(
-            spacing=15,
-            controls=[
-                build_section_title(ft.Icons.ROUTER_OUTLINED, "Diagnostic réseau et topologie"),
-                ft.Row(
-                    spacing=10,
-                    controls=[
-                        build_info_tile("Serveur TCP local", "Actif · lié", color=theme.SUCCESS),
-                        build_info_tile("Passerelle Internet", "Hors ligne · mesh local"),
-                        build_info_tile("Découverte des pairs", "mDNS / broadcast", color=theme.PRIMARY),
-                    ],
-                ),
-                ft.Row(
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    controls=[
-                        ft.Text("Nœuds détectés sur le réseau", size=12, weight=ft.FontWeight.W_600, color=theme.TEXT),
-                        build_pill("Données de démonstration", bgcolor=theme.WARNING_SOFT, color=theme.WARNING, border_color=theme.WARNING_SOFT, size=10),
-                    ],
-                ),
-                _peer_table(),
-            ],
-        )
     )
 
 
@@ -450,9 +500,9 @@ def build_settings_view(
                     ],
                 ),
             ),
-            _identity_card(),
+            _identity_card(backend_client=backend_client, sharing_service=sharing_service),
             _storage_card(),
-            _network_card(),
+            _network_card(backend_client=backend_client, sharing_service=sharing_service),
             appearance,
             about,
             ft.Container(height=12),
