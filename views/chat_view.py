@@ -18,7 +18,7 @@ def build_chat_view(page: ft.Page, backend_client):
         hint_text="Écrire un message...",
         expand=True,
         multiline=False,
-        on_submit=lambda e: page.run_task(send_message, e) if hasattr(page, "run_task") else None,
+        on_submit=lambda _e: page.run_task(send_message),
     )
     messages_column = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO, expand=True)
 
@@ -134,8 +134,8 @@ def build_chat_view(page: ft.Page, backend_client):
         await load_messages(reset=True)
         start_polling()
 
-    load_button = ft.OutlinedButton("Charger", icon=ft.Icons.REFRESH, on_click=lambda e: page.run_task(on_load) if hasattr(page, "run_task") else None)
-    send_button = ft.Button("Envoyer", icon=ft.Icons.SEND, on_click=lambda e: page.run_task(send_message, e) if hasattr(page, "run_task") else None)
+    load_button = ft.OutlinedButton("Charger", icon=ft.Icons.REFRESH, on_click=lambda _e: page.run_task(on_load))
+    send_button = ft.Button("Envoyer", icon=ft.Icons.SEND, on_click=lambda _e: page.run_task(send_message))
 
     view = ft.Column(
         expand=True,

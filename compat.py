@@ -100,6 +100,11 @@ def notify(page: ft.Page, message: str, kind: str = "info", duration: int = 4000
 
 
 def _open(page: ft.Page, control: ft.Control):
+    if isinstance(control, ft.AlertDialog):
+        page.dialog = control
+        control.open = True
+        page.update()
+        return
     if hasattr(page, "open"):
         page.open(control)
     else:

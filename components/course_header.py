@@ -1,27 +1,33 @@
 """En-tete de l'ecran cours : titre, badge de statistiques, bouton de partage."""
 import flet as ft
 import theme
-from compat import pad_sym, pad_all, border_all
+from compat import pad_sym, pad_all, border_all, notify
 from views.publish_dialog import open_publish_dialog
 
 
 def build_course_header(page: ft.Page, backend_client=None, sharing_service=None) -> ft.Control:
     def on_share(e):
+        if backend_client is None or not backend_client.is_authenticated:
+            notify(page, "Connectez-vous au serveur avant de partager.", "warning")
+            return
         if hasattr(page, "run_task"):
             page.run_task(open_publish_dialog, page, backend_client, sharing_service)
         else:
             import asyncio
-
             asyncio.get_running_loop().create_task(
                 open_publish_dialog(page, backend_client, sharing_service)
             )
+
+    stats_text = "Mode demonstration - connectez-vous pour charger le catalogue"
+    if backend_client and backend_client.is_authenticated:
+        stats_text = "Connecte - catalogue pret"
 
     docs_badge = ft.Container(
         bgcolor="#EFF6FF",
         border=border_all(1, "#BFDBFE"),
         border_radius=12,
         padding=pad_sym(h=10, v=4),
-        content=ft.Text("124 documents locaux - 1,8 Go partage", size=9, color=theme.PRIMARY_DARK,
+        content=ft.Text(stats_text, size=9, color=theme.PRIMARY_DARK,
                         weight=ft.FontWeight.W_600),
     )
 
@@ -56,7 +62,7 @@ def build_course_header(page: ft.Page, backend_client=None, sharing_service=None
                 ],
             ),
             ft.Text(
-                "Stockage LAN descentralise sans quota Internet - Amphi 250 UY1 - "
+                "Stockage LAN descentralise sans quota Internet - "
                 "Cache anti-coupure (Anti-Blackout).",
                 size=11,
                 color=theme.TEXT_MUTED,

@@ -23,7 +23,7 @@ def _chip(icon, label, bgcolor, border_color, icon_color, text_color=theme.TEXT,
     )
 
 
-def build_topbar(page: ft.Page) -> ft.Control:
+def build_topbar(page: ft.Page, backend_client=None) -> ft.Control:
     search = ft.TextField(
         hint_text="Rechercher...",
         prefix_icon=ft.Icons.SEARCH,
@@ -35,11 +35,16 @@ def build_topbar(page: ft.Page) -> ft.Control:
         width=250,
     )
 
-    wifi = _chip(ft.Icons.WIFI, "Campus Wi-Fi local - 0 Mo Internet - Amphi 250 UY1",
+    wifi_label = "Campus Wi-Fi local - 0 Mo Internet - Amphi 250 UY1"
+    tethering_ip = "192.168.1.42"
+    speed = "48,2 Mo/s"
+    ram_label = "Mode basse RAM"
+
+    wifi = _chip(ft.Icons.WIFI, wifi_label,
                  theme.SUCCESS_SOFT, "#86EFAC", theme.SUCCESS)
-    tethering = _chip(ft.Icons.WIFI_TETHERING, "192.168.1.42", "#F8FAFC", theme.BORDER, theme.SUCCESS)
-    speed = _chip(ft.Icons.SPEED, "48,2 Mo/s", "#F8FAFC", theme.BORDER, theme.TEXT_MUTED)
-    ram_mode = _chip(ft.Icons.MEMORY, "Mode basse RAM", "#F1F5F9", theme.BORDER, theme.SUCCESS, radius=10)
+    tethering = _chip(ft.Icons.WIFI_TETHERING, tethering_ip, "#F8FAFC", theme.BORDER, theme.SUCCESS)
+    speed_chip = _chip(ft.Icons.SPEED, speed, "#F8FAFC", theme.BORDER, theme.TEXT_MUTED)
+    ram_mode = _chip(ft.Icons.MEMORY, ram_label, "#F1F5F9", theme.BORDER, theme.SUCCESS, radius=10)
 
     def on_connect(e):
         notify(page, "Detection des pairs du LAN en cours...", kind="info")
@@ -72,12 +77,12 @@ def build_topbar(page: ft.Page) -> ft.Control:
                 search,
                 wifi,
                 tethering,
-                speed,
+                speed_chip,
                 ram_mode,
                 ft.VerticalDivider(width=1, color=theme.BORDER),
                 connect_node,
                 ft.Container(width=12),
-                build_avatar_button(page),
+                build_avatar_button(page, backend_client=backend_client),
             ],
         ),
     )

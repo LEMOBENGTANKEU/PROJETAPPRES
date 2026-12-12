@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     ResourceDetailView,
+    ResourceDownloadView,
     ResourceListCreateView,
     ResourceManifestView,
     ResourceSeederListView,
@@ -25,5 +26,10 @@ urlpatterns = [
         "resources/<uuid:id>/seeders/",
         ResourceSeederListView.as_view(),
         name="resource-seeders",
+    ),
+    path(
+        "resources/<uuid:id>/download/",
+        ResourceDownloadView.as_view(),
+        name="resource-download",
     ),
 ]

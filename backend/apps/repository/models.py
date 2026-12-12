@@ -58,6 +58,7 @@ class AcademicResource(models.Model):
     piece_count = models.PositiveIntegerField()
     root_hash = models.CharField(max_length=64, unique=True)
     manifest = models.JSONField()
+    file = models.FileField(upload_to="resources/", blank=True, null=True)
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
